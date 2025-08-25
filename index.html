@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Visualizador de Arquivos Excel e CSV</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary-color: #3b82f6;
+      --success-color: #22c55e;
+      --bg-color: #f0f4f8;
+      --card-bg: #ffffff;
+      --text-color: #334155;
+      --light-text-color: #64748b;
+      --border-color: #e2e8f0;
+      --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+    }
+    body {
+      font-family: 'Poppins', sans-serif;
+      background: var(--bg-color);
+      color: var(--text-color);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+      padding: 20px;
+    }
+    .container {
+      background: var(--card-bg);
+      padding: 40px;
+      border-radius: 12px;
+      box-shadow: var(--shadow-lg);
+      width: 100%;
+      max-width: 1000px;
+      text-align: center;
+      transition: all 0.3s ease-in-out;
+    }
+    h1 {
+      color: var(--primary-color);
+      margin-bottom: 5px;
+      font-weight: 600;
+    }
+    p {
+      color: var(--light-text-color);
+      margin-bottom: 25px;
+    }
+    .controls {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 15px;
+    }
+    .input-group {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 15px;
+      margin-bottom: 20px;
+    }
+    input[type="file"] {
+      display: none;
+    }
+    .custom-file-upload, .export-btn {
+      border: 2px solid var(--primary-color);
+      color: var(--primary-color);
+      background-color: transparent;
+      padding: 12px 25px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: all 0.3s ease;
+      text-decoration: none;
+      display: inline-block;
+    }
+    .custom-file-upload:hover, .export-btn:hover {
+      background-color: var(--primary-color);
+      color: var(--card-bg);
+      transform: translateY(-2px);
+    }
+    .export-btn.pdf {
+      border-color: #dc2626;
+      color: #dc2626;
+    }
+    .export-btn.pdf:hover {
+      background-color: #dc2626;
+      color: var(--card-bg);
+    }
+    .export-btn.excel {
+      border-color: var(--success-color);
+      color: var(--success-color);
+    }
+    .export-btn.excel:hover {
+      background-color: var(--success-color);
+      color: var(--card-bg);
+    }
+    select {
+      padding: 10px 15px;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      background-color: #f8fafc;
+      color: var(--text-color);
+      transition: all 0.3s ease;
+      -webkit-appearance: none;
+      -moz-appearance: none;
+      appearance: none;
+      background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="%2364748b" class="bi bi-chevron-down" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z"/></svg>');
+      background-repeat: no-repeat;
+      background-position: right 10px center;
+    }
+    select:focus {
+      outline: none;
+      border-color: var(--primary-color);
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+    }
+    .table-wrapper {
+      overflow-x: auto;
+      margin-top: 30px;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 600px;
+    }
+    th, td {
+      border: 1px solid var(--border-color);
+      padding: 15px;
+      text-align: left;
+    }
+    th {
+      background: var(--bg-color);
+      font-weight: 600;
+      text-transform: uppercase;
+      font-size: 0.9em;
+    }
+    tr:nth-child(even) {
+      background: #f8fafc;
+    }
+    tr:hover {
+      background-color: #eef2ff;
+      transition: background-color 0.2s ease;
+    }
+    .loading {
+      margin-top: 20px;
+      font-size: 14px;
+      color: var(--light-text-color);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .loading::before {
+      content: '';
+      width: 20px;
+      height: 20px;
+      border: 3px solid #ccc;
+      border-top-color: var(--primary-color);
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Visualizador de Arquivos Excel e CSV</h1>
+    <p>Selecione um arquivo <strong>.xlsx</strong>, <strong>.xls</strong> ou <strong>.csv</strong> para visualizar os dados.</p>
+    
+    <div class="controls">
+      <div class="input-group">
+        <label for="file-upload" class="custom-file-upload">
+          Escolher Arquivo
+        </label>
+        <input type="file" id="file-upload" accept=".xlsx,.xls,.csv">
+        <select id="sheet-select" style="display:none;"></select>
+      </div>
+
+      <div class="input-group" id="export-buttons" style="display: none;">
+        <a href="#" class="export-btn excel" id="export-excel">Exportar para Excel</a>
+        <a href="#" class="export-btn pdf" id="export-pdf">Exportar para PDF</a>
+      </div>
+    </div>
+    
+    <div class="loading" id="loading" style="display:none;">Carregando...</div>
+    <div id="table-container" class="table-wrapper"></div>
+  </div>
+
+  <script>
+    const fileUpload = document.getElementById('file-upload');
+    const sheetSelect = document.getElementById('sheet-select');
+    const tableContainer = document.getElementById('table-container');
+    const loading = document.getElementById('loading');
+    const exportButtons = document.getElementById('export-buttons');
+    const exportExcelBtn = document.getElementById('export-excel');
+    const exportPdfBtn = document.getElementById('export-pdf');
+
+    let workbookGlobal = null;
+    let currentSheetData = null;
+    let fileType = null;
+
+    fileUpload.addEventListener('change', handleFileSelect);
+    sheetSelect.addEventListener('change', handleSheetSelect);
+    exportExcelBtn.addEventListener('click', exportToExcel);
+    exportPdfBtn.addEventListener('click', exportToPdf);
+
+    function handleFileSelect(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const fileName = file.name.toLowerCase();
+      
+      if (fileName.endsWith('.xlsx') || fileName.endsWith('.xls')) {
+        fileType = 'excel';
+      } else if (fileName.endsWith('.csv')) {
+        fileType = 'csv';
+      } else {
+        alert("Por favor, selecione um arquivo válido (.xlsx, .xls ou .csv).");
+        return;
+      }
+      
+      showLoading();
+      
+      if (fileType === 'excel') {
+        const reader = new FileReader();
+        reader.onload = (e) => processExcel(e.target.result);
+        reader.readAsArrayBuffer(file);
+      } else if (fileType === 'csv') {
+        const reader = new FileReader();
+        reader.onload = (e) => processCsv(e.target.result);
+        reader.readAsText(file);
+      }
+    }
+
+    function processExcel(data) {
+      try {
+        const uint8Array = new Uint8Array(data);
+        workbookGlobal = XLSX.read(uint8Array, { type: 'array' });
+        updateSheetSelect(workbookGlobal.SheetNames);
+        renderSheet(0);
+      } catch (error) {
+        alert("Erro ao processar o arquivo Excel: " + error.message);
+      } finally {
+        hideLoading();
+      }
+    }
+
+    function processCsv(data) {
+      try {
+        // A biblioteca XLSX.js pode ler CSV diretamente a partir de um texto.
+        workbookGlobal = XLSX.read(data, { type: 'binary' });
+        
+        // CSVs geralmente têm apenas uma planilha, mas é bom manter a lógica de seleção.
+        updateSheetSelect(workbookGlobal.SheetNames);
+        renderSheet(0);
+      } catch (error) {
+        alert("Erro ao processar o arquivo CSV: " + error.message);
+      } finally {
+        hideLoading();
+      }
+    }
+
+    function handleSheetSelect(event) {
+      const sheetIndex = event.target.value;
+      renderSheet(sheetIndex);
+    }
+
+    function updateSheetSelect(sheetNames) {
+      sheetSelect.innerHTML = sheetNames
+        .map((name, i) => `<option value="${i}">${name}</option>`)
+        .join('');
+      sheetSelect.style.display = 'inline-block';
+    }
+
+    function renderSheet(sheetIndex) {
+      if (!workbookGlobal) return;
+
+      showLoading();
+      
+      const sheetName = workbookGlobal.SheetNames[sheetIndex];
+      const worksheet = workbookGlobal.Sheets[sheetName];
+      currentSheetData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+      
+      const filteredData = filterEmptyRows(currentSheetData);
+      createTable(filteredData);
+      
+      exportButtons.style.display = 'flex';
+      hideLoading();
+    }
+
+    function createTable(data) {
+      if (!data || data.length === 0) {
+        tableContainer.innerHTML = '<p style="text-align: center; color: var(--light-text-color);">Nenhum dado encontrado na planilha.</p>';
+        return;
+      }
+
+      let tableHTML = '<table><thead><tr>';
+      const headers = data[0];
+      const body = data.slice(1);
+      
+      headers.forEach(header => tableHTML += `<th>${header ?? ''}</th>`);
+      tableHTML += '</tr></thead><tbody>';
+
+      body.forEach(row => {
+        tableHTML += '<tr>';
+        row.forEach(cell => tableHTML += `<td>${cell ?? ''}</td>`);
+        tableHTML += '</tr>';
+      });
+
+      tableHTML += '</tbody></table>';
+      tableContainer.innerHTML = tableHTML;
+    }
+
+    function showLoading() {
+      loading.style.display = 'flex';
+      tableContainer.innerHTML = '';
+      exportButtons.style.display = 'none';
+    }
+
+    function hideLoading() {
+      loading.style.display = 'none';
+    }
+    
+    function filterEmptyRows(data) {
+      if (!data || data.length === 0) return [];
+      
+      const headers = data[0];
+      const body = data.slice(1);
+      
+      const filteredBody = body.filter(row => {
+        return row.some(cell => cell !== null && cell !== undefined && String(cell).trim() !== '');
+      });
+      
+      return [headers, ...filteredBody];
+    }
+    
+    // --- Funções de Exportação ---
+
+    function exportToExcel() {
+      if (!currentSheetData) {
+        alert("Nenhum dado para exportar.");
+        return;
+      }
+      
+      const dataToExport = filterEmptyRows(currentSheetData);
+
+      const ws = XLSX.utils.aoa_to_sheet(dataToExport);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Dados");
+      
+      XLSX.writeFile(wb, "dados_exportados.xlsx");
+    }
+
+    function exportToPdf() {
+      if (!currentSheetData || currentSheetData.length === 0) {
+        alert("Nenhum dado para exportar.");
+        return;
+      }
+
+      const dataToExport = filterEmptyRows(currentSheetData);
+
+      if (dataToExport.length <= 1) {
+        alert("Nenhum dado válido para exportar para PDF.");
+        return;
+      }
+
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF('l', 'mm', 'a4');
+
+      doc.autoTable({
+        head: [dataToExport[0]],
+        body: dataToExport.slice(1),
+        theme: 'striped',
+        styles: { fontSize: 8, cellPadding: 2, overflow: 'linebreak' },
+        headStyles: { fillColor: [240, 244, 248], textColor: [51, 65, 85], fontStyle: 'bold' },
+        margin: { top: 10, left: 10, right: 10 }
+      });
+
+      doc.save("dados_exportados.pdf");
+    }
+  </script>
+</body>
+</html>
